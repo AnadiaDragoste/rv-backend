@@ -1,0 +1,98 @@
+from datetime import timezone
+from flask import Blueprint, jsonify, request
+from werkzeug.security import generate_password_hash
+from sqlalchemy.exc import IntegrityError
+from .extensions import db
+from .models import User
+
+auth_bp = Blueprint("auth", __name__)
+
+
+@auth_bp.route("/register", methods=["POST"])
+def register():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "validation_error",
+            "message": "Request body must be a valid JSON object."
+        }), 400
+
+    email = data.get("email")
+    password = data.get("password")
+
+    # Validate email
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({
+            "code": "validation_error",
+            "message": "Email is required."
+        }), 400
+
+    email = email.strip().lower()
+
+    if len(email) > 255:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Email must not exceed 255 characters."
+        }), 400
+
+    # Validate password
+    if not isinstance(password, str) or not password.strip():
+        return jsonify({
+            "code": "validation_error",
+            "message": "Password is required."
+        }), 400
+
+    if len(password) < 8:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Password must be at least 8 characters long."
+        }), 400
+
+    if len(password) > 255:
+        return jsonify({
+            "code": "validation_error",
+            "message": "Password must not exceed 255 characters."
+        }), 400
+
+    # Check for an existing user
+    existing_user = User.query.filter_by(email=email).first()
+
+    if existing_user:
+        return jsonify({
+            "code": "email_conflict",
+            "message": "An account with this email already exists."
+        }), 409
+
+    # Create the new user
+    user = User(
+        email=email,
+        password_hash=generate_password_hash(password)
+    )
+
+    db.session.add(user)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+
+        if User.query.filter_by(email=email).first():
+            return jsonify({
+                "code": "email_conflict",
+                "message": "An account with this email already exists."
+            }), 409
+
+        raise
+
+    # Format the UTC creation timestamp
+    created_at = user.created_at.replace(
+        tzinfo=timezone.utc
+    ).isoformat().replace("+00:00", "Z")
+
+    # Return only safe public fields
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": created_at
+    }), 201
