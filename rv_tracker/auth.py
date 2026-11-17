@@ -1,9 +1,11 @@
-from datetime import timezone
-from flask import Blueprint, jsonify, request
+from datetime import datetime, timedelta, timezone
+from flask import Blueprint, jsonify, request, current_app, g
+import jwt
 from werkzeug.security import generate_password_hash
 from sqlalchemy.exc import IntegrityError
 from .extensions import db
 from .models import User
+from .decorators import token_required
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -96,3 +98,86 @@ def register():
         "email": user.email,
         "created_at": created_at
     }), 201
+
+@auth_bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+
+    # Validate the request body
+    if not isinstance(data, dict):
+        return jsonify({
+            "code": "validation_error",
+            "message": "Request body must be a valid JSON object."
+        }), 400
+
+    email = data.get("email")
+    password = data.get("password")
+
+    # Validate email and password
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({
+            "code": "validation_error",
+            "message": "Email is required."
+        }), 400
+
+    if not isinstance(password, str) or not password.strip():
+        return jsonify({
+            "code": "validation_error",
+            "message": "Password is required."
+        }), 400
+
+    email = email.strip().lower()
+
+    # Look up the user
+    user = User.query.filter_by(email=email).first()
+
+    # Verify credentials
+    if user is None or not user.check_password(password):
+        return jsonify({
+            "code": "invalid_credentials",
+            "message": "Invalid email or password."
+        }), 401
+
+    # Read JWT settings from configuration
+    secret = current_app.config["JWT_SECRET_KEY"]
+    lifetime = current_app.config["JWT_ACCESS_TOKEN_LIFETIME"]
+
+    # Build the JWT payload
+    payload = {
+        "sub": str(user.id),
+        "role": "user",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=lifetime)
+    }
+
+    # Generate the signed access token
+    token = jwt.encode(payload, secret, algorithm="HS256")
+
+    return jsonify({
+        "access_token": token
+    }), 200
+
+
+@auth_bp.route("/me", methods=["GET"])
+@token_required
+def me():
+    # Load the authenticated user
+    user = db.session.get(User, g.user_id)
+
+    # Check that the user still exists
+    if user is None:
+        return jsonify({
+            "code": "unauthorized",
+            "message": "User account not found."
+        }), 401
+
+    # Format the UTC creation timestamp
+    created_at = user.created_at.replace(
+        tzinfo=timezone.utc
+    ).isoformat().replace("+00:00", "Z")
+
+    # Return only public user information
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": created_at
+    }), 200
