@@ -145,7 +145,7 @@ def login():
     # Build the JWT payload
     payload = {
         "sub": str(user.id),
-        "role": "user",
+        "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=lifetime)
     }
 
@@ -157,9 +157,10 @@ def login():
     }), 200
 
 
-@auth_bp.route("/me", methods=["GET"])
+
+@auth_bp.route("/admin-test", methods=["GET"])
 @token_required
-def me():
+def admin_test():
     # Load the authenticated user
     user = db.session.get(User, g.user_id)
 
@@ -170,14 +171,14 @@ def me():
             "message": "User account not found."
         }), 401
 
-    # Format the UTC creation timestamp
-    created_at = user.created_at.replace(
-        tzinfo=timezone.utc
-    ).isoformat().replace("+00:00", "Z")
+    # Check the user's role
+    if user.role != "admin":
+        return jsonify({
+            "code": "forbidden",
+            "message": "Admin access required."
+        }), 403
 
-    # Return only public user information
+    # Return a successful admin-only response
     return jsonify({
-        "id": user.id,
-        "email": user.email,
-        "created_at": created_at
+        "message": "Admin access granted."
     }), 200
