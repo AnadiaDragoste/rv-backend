@@ -1,0 +1,23 @@
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: rvuser
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: rvtracker
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  web:
+    image: rv-tracker
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://rvuser:${POSTGRES_PASSWORD}@db:5432/rvtracker
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    depends_on:
+      - db
+
+volumes:
+  pg_data:
