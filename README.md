@@ -67,34 +67,41 @@ The `.env` file is ignored by Git so private settings and secrets aren't uploade
 
 This project uses Flask-Migrate to manage changes to the database structure.
 
-I haven't created any database models or migrations yet. Once models are added, I'll use these commands in PowerShell to manage database changes.
 
-1. Initialize the migrations folder. This only needs to be done once for the project.
+The project already includes User and MaintenanceRecord models and an initialized migrations folder.
 
-   ```powershell
-   python -m flask --app "rv_tracker:create_app('development')" db init
-   ```
+To apply existing migrations during local development, run:
 
-2. Generate a new migration after adding or changing database models.
+```powershell
+python -m flask --app "rv_tracker:create_app('development')" db upgrade
+```
 
-   ```powershell
-   python -m flask --app "rv_tracker:create_app('development')" db migrate -m "Add maintenance records table"
-   ```
+When database models change, generate a new migration using `db migrate`, review it, and apply it using `db upgrade`.
 
-3. Apply the migration to update the database.
-
-   ```powershell
-   python -m flask --app "rv_tracker:create_app('development')" db upgrade
-   ```
-
-After the migrations folder has been initialized, I only need to generate and apply new migrations when the database models change.
+Do not run `db init` again because the migrations folder already exists.
 
 
 ## Running the RV Maintenance Tracker with Docker Compose
 
+### Prerequisites
+
+Install Docker Desktop and make sure it is running.
+
+Verify Docker Compose is available:
+
+```powershell
+docker compose version
+```
+
 ### 1. Environment Setup
 
-Create a `.env` file in the project root. This file stores database credentials and JWT settings and should not be committed to Git.
+Create a `.env` file in the project root:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace the placeholder values with your own database password and JWT secret.
 
 Add these variables:
 
