@@ -21,5 +21,8 @@ class TestingConfig(Config):
 
 
 class ProductionConfig(Config):
-    SQLALCHEMY_DATABASE_URI = os.getenv("PRODUCTION_DATABASE_URL")
+    SQLALCHEMY_DATABASE_URI = (
+        os.getenv("PRODUCTION_DATABASE_URL")
+        or os.getenv("DATABASE_URL")
+    )
     DEBUG = False

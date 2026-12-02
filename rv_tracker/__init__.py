@@ -1,3 +1,4 @@
+import os
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 from config import DevelopmentConfig, TestingConfig, ProductionConfig
@@ -8,7 +9,8 @@ from .auth import auth_bp
 from .users import users_bp
 
 
-def create_app(config_name="development"):
+def create_app(config_name=None):
+    config_name = config_name or os.getenv("APP_CONFIG", "development")
     app = Flask(__name__)
 
     config_options = {
